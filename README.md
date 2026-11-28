@@ -20,22 +20,26 @@ x1 + 6x3 = 12           ->   x3 = 2.0
 ```
 
 - **Live demo:** https://pyeqsolver-project.streamlit.app/
+- **Command-line interface:** choose the input file, the output file and the number
+  of decimal places with `--input`, `--output` and `--precision`.
+  See [Command-line interface (CLI)](#command-line-interface-cli).
 
 ## Contents
 
 1. [Two ways to use it](#two-ways-to-use-it)
 2. [Use it on the web](#use-it-on-the-web)
 3. [Use it on your computer](#use-it-on-your-computer)
-4. [Input file format](#input-file-format)
-5. [Output format](#output-format)
-6. [How the solver works](#how-the-solver-works)
-7. [How no-solution and infinite-solution systems are detected](#how-no-solution-and-infinite-solution-systems-are-detected)
-8. [Errors and exceptions](#errors-and-exceptions)
-9. [Architecture](#architecture)
-10. [Tests](#tests)
-11. [Sample input files](#sample-input-files)
-12. [Design decisions](#design-decisions)
-13. [Project layout](#project-layout)
+4. [Command-line interface (CLI)](#command-line-interface-cli)
+5. [Input file format](#input-file-format)
+6. [Output format](#output-format)
+7. [How the solver works](#how-the-solver-works)
+8. [How no-solution and infinite-solution systems are detected](#how-no-solution-and-infinite-solution-systems-are-detected)
+9. [Errors and exceptions](#errors-and-exceptions)
+10. [Architecture](#architecture)
+11. [Tests](#tests)
+12. [Sample input files](#sample-input-files)
+13. [Design decisions](#design-decisions)
+14. [Project layout](#project-layout)
 
 ---
 
@@ -95,29 +99,7 @@ In PowerShell you can check it with:
 
 To solve your own system, edit `data/input_equations.txt` and run
 `py main.py` again, or point the program at any file with `--input`.
-
-### Command-line options
-
-The program takes optional settings from the command line, using
-`argparse` from the standard library:
-
-    py main.py --input data/sample_no_solution.txt
-    py main.py --input data/my_eqs.txt --output data/results.json --precision 6
-
-| Option | Default | Meaning |
-|---|---|---|
-| `--input` | `data/input_equations.txt` | File with the equations |
-| `--output` | `data/solution.json` | Where to write the JSON result |
-| `--precision` | `4` | Decimal places in the answer (0 or more) |
-
-With no options, `py main.py` works exactly as before.
-
-A negative `--precision`, or one that is not a whole number, is rejected with a
-usage message and exit status `2`.
-
-To see all options:
-
-    py main.py --help
+All options are explained in [Command-line interface (CLI)](#command-line-interface-cli).
 
 ### Use it from your own code
 
@@ -142,6 +124,83 @@ except (PyEqSolverError, FileNotFoundError) as e:
 ```
 
 > On macOS or Linux, use `python3` instead of `py` in every command.
+
+---
+
+## Command-line interface (CLI)
+
+`main.py` has a command-line interface built with `argparse` from the
+standard library. You choose the input file, the output file and the number
+of decimal places when you run the program, without editing any code.
+
+**Before the CLI**, the program always read `data/input_equations.txt`, always
+wrote `data/solution.json` and always rounded to 4 decimal places.
+**With the CLI**, you set all three for each run. If you give no options, the
+program behaves exactly as before.
+
+### Options
+
+| Option | Default | Meaning | Rules |
+|---|---|---|---|
+| `--input` | `data/input_equations.txt` | File with the equations, one per line | If the file does not exist, the run ends with an error JSON and exit status `1` |
+| `--output` | `data/solution.json` | Where the JSON result is written | The folder is created if it is missing |
+| `--precision` | `4` | Number of decimal places in the answer | A whole number, `0` or more |
+
+To see them in the terminal:
+
+    py main.py --help
+
+### Examples
+
+| Goal | Command |
+|---|---|
+| Run with the defaults | `py main.py` |
+| Solve another file | `py main.py --input data/sample_success.txt` |
+| Choose where the result goes | `py main.py --input data/sample_success.txt --output data/results.json` |
+| Round to 6 decimal places | `py main.py --input tests/data/case04.txt --output data/results.json --precision 6` |
+
+### What you see
+
+The same equation, `3x = 1` (`tests/data/case04.txt`), with different precision:
+
+| Command | `x` in the JSON file |
+|---|---|
+| `py main.py --input tests/data/case04.txt` | `0.3333` |
+| `py main.py --input tests/data/case04.txt --precision 6` | `0.333333` |
+| `py main.py --input tests/data/case04.txt --precision 0` | `0.0` |
+
+A system that cannot be solved, for example `data/sample_no_solution.txt`:
+
+    py main.py --input data/sample_no_solution.txt
+    Could not solve the system: The system has no solution (row reduces to 0 = 1)
+
+The output file then holds the error JSON (`"status": "ERROR"`), and the exit
+status is `1`.
+
+### Exit status
+
+| Status | Meaning |
+|---|---|
+| `0` | The system was solved and the JSON result was written |
+| `1` | The system could not be solved, or the input file is missing. The error JSON is written |
+| `2` | The command-line options are invalid. Nothing is run and no file is written |
+
+Examples of status `2`: `--precision abc` (not a whole number) and
+`--precision -1` (negative). A negative value is rejected because rounding to
+`-1` places would turn `0.3333` into `0.0` without any warning.
+
+### How it works
+
+1. `read_arguments()` in `main.py` defines the three options with
+   `argparse`, gives each one a default, and rejects a negative `--precision`.
+2. `main()` creates `JSONExporter(output_path, precision)`, then runs the parser,
+   the solver and the exporter, and returns `0` or `1`.
+3. The last lines of the file call `sys.exit(main())`. Because `main()` returns
+   the status instead of exiting, the tests can call it directly.
+4. The options are checked at the entry point, so the parser, solver and
+   exporter never see bad command-line input.
+
+The CLI is covered by 7 tests in `tests/test_cli.py`.
 
 ---
 
