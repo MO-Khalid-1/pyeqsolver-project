@@ -87,8 +87,10 @@ What happens:
    created if it is missing).
 4. It prints one line, for example `Solved. Results written to data/solution.json`.
 
-The program exits with status `0` on success and `1` on any error, so other
-scripts can tell whether the run worked. In PowerShell you can check it with:
+The program exits with status `0` on success, `1` when the system cannot be
+solved (or the input file is missing), and `2` when the command-line options
+are invalid. Other scripts can use this to tell whether the run worked.
+In PowerShell you can check it with:
 
     echo $LASTEXITCODE
 
@@ -107,9 +109,14 @@ The program takes optional settings from the command line, using
 |---|---|---|
 | `--input` | `data/input_equations.txt` | File with the equations |
 | `--output` | `data/solution.json` | Where to write the JSON result |
-| `--precision` | `4` | Decimal places in the answer |
+| `--precision` | `4` | Decimal places in the answer (0 or more) |
 
-With no options, `py main.py` works exactly as before. To see all options:
+With no options, `py main.py` works exactly as before.
+
+A negative `--precision`, or one that is not a whole number, is rejected with a
+usage message and exit status `2`.
+
+To see all options:
 
     py main.py --help
 
@@ -373,13 +380,14 @@ Run all tests from the project folder:
 
     py -m unittest discover -s tests -v
 
-Expected result: `Ran 34 tests ... OK`.
+Expected result: `Ran 41 tests ... OK`.
 
 | File | What it tests |
 |---|---|
 | `tests/test_parser.py` | Building the matrix, variable order, decimals, repeated and missing variables, comments, spacing rules, line numbers and every format error |
 | `tests/test_solver.py` | Unique solutions (including the row swap), the three system errors, that the input matrix is not changed, and `get_metadata()` |
 | `tests/test_exporter.py` | Success and error JSON, rounding to 4 places, a custom precision, `-0.0` clean-up, creating the output folder |
+| `tests/test_cli.py` | The command-line options of `main.py`: `--input`, `--output`, `--precision`, exit status 0, 1 and 2, and the error JSON when the input is missing or unsolvable |
 
 Each test input is a separate file in `tests/data/`. The 13 required cases:
 
@@ -438,6 +446,9 @@ The `data/` folder has one success case and one case for each error type:
 - **The solver copies the matrix** with `[row[:] for row in matrix]`.
   A plain `matrix[:]` would copy only the outer list, and row operations
   would still change the caller's rows.
+- **Options are checked at the entry point.** A negative `--precision` would
+  silently round `0.3333` to `0.0`, so `main.py` rejects it before any class
+  runs. The parser, solver and exporter never see bad command-line input.
 - **Narrow `except`.** `main.py` catches only `PyEqSolverError` and
   `FileNotFoundError`, never a bare `except Exception`, so real bugs are not
   hidden.
@@ -467,7 +478,8 @@ project itself uses the Python standard library only, and needs no
     │   ├── data/                one input file per test case
     │   ├── test_parser.py
     │   ├── test_solver.py
-    │   └── test_exporter.py
+    │   ├── test_exporter.py
+    │   └── test_cli.py
     ├── data/
     │   ├── input_equations.txt  input read by main.py
     │   └── sample_*.txt         one success case and one per error type

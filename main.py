@@ -28,7 +28,10 @@ def read_arguments() -> argparse.Namespace:
         default=4,
         help="number of decimal places in the answer (default: 4)",
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.precision < 0:
+        parser.error("--precision must be 0 or more")
+    return args
 
 
 def main() -> int:
