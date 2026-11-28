@@ -1,5 +1,3 @@
-"""Run PyEqSolver: read equations, solve them, and write the JSON result."""
-
 import argparse
 import sys
 
